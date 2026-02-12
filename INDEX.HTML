@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NSPM • Free Scan · Empty history until you scan</title>
+    
+    <!-- Firebase SDK (keep active) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase Config -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBN0KexNQkEegTvAUA815xJrBqPUa45SOk",
+            authDomain: "smarttendance-a355b.firebaseapp.com",
+            databaseURL: "https://smarttendance-a355b-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "smarttendance-a355b",
+            storageBucket: "smarttendance-a355b.firebasestorage.app",
+            messagingSenderId: "448589697375",
+            appId: "1:448589697375:web:d5b02d378ba9746a68a6ea"
+        };
+        const app = firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const auth = firebase.auth();
+        auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    </script>
+    
+    <style>
+        /* ========== GLOBAL – PRISTINE, NO FAKE DATA ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        :root {
+            --primary: #0f5b8c;
+            --primary-dark: #0a405f;
+            --primary-light: #2a7faa;
+            --success: #0e7c5a;
+            --warning: #e6a020;
+            --danger: #c0354c;
+            --dark: #0c1421;
+            --darker: #070e16;
+            --light: #f8fafc;
+            --card-bg: #1a2535;
+            --card-border: #2e3a4a;
+            --text-primary: #f0f6fc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --shadow-lg: 0 20px 25px -5px rgba(0,0,0,0.5);
+            --border-radius-lg: 28px;
+            --border-radius: 20px;
+        }
+        body {
+            background: #0b111c;
+            color: white;
+            min-height: 100vh;
+            transition: 0.2s;
+        }
+        body.light-mode {
+            --primary: #0f5b8c;
+            --card-bg: #ffffff;
+            --card-border: #e2e8f0;
+            --dark: #f1f5f9;
+            --darker: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            background: #f8fafc;
+        }
+        
+        /* AUTHENTICATION */
+        .auth-container {
+            display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px;
+            background: radial-gradient(circle at 30% 40%, #152a3e, #0a121c);
+        }
+        .auth-box {
+            background: var(--card-bg); max-width: 480px; width: 100%; border-radius: 44px; 
+            box-shadow: var(--shadow-lg); border: 1px solid var(--card-border);
+        }
+        .auth-header {
+            background: linear-gradient(145deg, var(--primary), #0a3850); padding: 36px 24px; 
+            text-align: center; border-radius: 44px 44px 0 0;
+        }
+        .auth-header h1 { font-size: 30px; display: flex; gap: 12px; justify-content: center; }
+        .staff-badge { background: #1e3f6030; border-radius: 80px; padding: 16px; border: 1px solid var(--primary-light); }
+        .form-toggle { display: flex; background: var(--darker); border-radius: 60px; padding: 5px; margin-bottom: 30px; }
+        .toggle-btn { flex:1; padding: 14px; border-radius: 60px; border:0; font-weight: 600; background: transparent; color: var(--text-secondary); }
+        .toggle-btn.active { background: var(--primary); color: white; }
+        .auth-form { display: none; }
+        .auth-form.active { display: block; }
+        .input-with-icon input, .input-with-icon select {
+            width: 100%; padding: 16px 20px; background: var(--darker); border: 1.5px solid var(--card-border);
+            border-radius: 30px; color: var(--text-primary); font-size: 16px;
+        }
+        .btn {
+            background: var(--primary); color: white; padding: 16px 24px; border:0; border-radius: 60px;
+            font-weight: 700; width: 100%; font-size: 16px; transition: 0.2s; cursor: pointer;
+        }
+        .btn:hover { background: var(--primary-dark); transform: scale(0.98); }
+        
+        /* APP CONTAINER */
+        .app-container { display: none; padding-bottom: 100px; }
+        .header { background: var(--card-bg); padding: 20px 24px; border-bottom: 1px solid var(--card-border); display: flex; align-items: center; justify-content: space-between; }
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%; background: var(--card-bg); backdrop-filter: blur(20px);
+            border-top: 1px solid var(--card-border); display: flex; padding: 12px 16px; gap: 8px;
+        }
+        .nav-item {
+            flex:1; display: flex; flex-direction: column; align-items: center; color: var(--text-muted);
+            background: transparent; border:0; gap: 6px; padding: 12px; border-radius: 30px;
+            font-size: 12px; transition: 0.2s;
+        }
+        .nav-item.active { color: var(--primary); background: rgba(15,91,140,0.2); }
+        .nav-item i { font-size: 24px; }
+        .tab-content { display: none; padding: 20px; animation: fade 0.3s; }
+        .tab-content.active { display: block; }
+        @keyframes fade { from { opacity: 0.3; } to { opacity: 1; } }
+        
+        /* CAMERA / SCANNER */
+        .camera-container {
+            width: 100%; max-width: 380px; height: 380px; margin: 0 auto; border-radius: 36px;
+            border: 3px solid var(--primary); overflow: hidden; position: relative; background: #010101;
+            box-shadow: 0 0 0 2px rgba(46, 164, 79, 0.2);
+        }
+        #video { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .camera-dark-overlay {
+            position: absolute; inset: 0; background: rgba(6,18,28,0.9); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; color: white; gap: 12px;
+        }
+        .scan-line { position: absolute; width: 100%; height: 4px; background: #00ffaa; filter: drop-shadow(0 0 8px #0f0); animation: scan 1.8s infinite; }
+        @keyframes scan { 0% { top: 0; } 50% { top: 100%; } 100% { top: 0; } }
+        
+        /* CLOCK BANNER – simple */
+        .clock-banner {
+            background: linear-gradient(145deg, #103247, #0a2535); color: white; padding: 24px;
+            border-radius: 32px; margin-bottom: 28px; border-bottom: 4px solid var(--primary);
+        }
+        .free-badge {
+            background: #0f7b4b; padding: 6px 16px; border-radius: 50px; font-size: 13px; font-weight: 600;
+        }
+        .clock-status { display: flex; justify-content: space-between; margin-top: 24px; }
+        
+        /* HISTORY TABLES – empty by default, will show only real scans */
+        .attendance-table, .summary-table {
+            width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: 24px; overflow: hidden;
+        }
+        .attendance-table th, .summary-table th { background: var(--darker); padding: 16px 12px; text-align: left; font-weight: 600; }
+        .attendance-table td, .summary-table td { padding: 16px 12px; border-bottom: 1px solid var(--card-border); color: var(--text-secondary); }
+        .status-on-time { color: #4ade80; font-weight: 600; }
+        .status-late { color: #facc15; } /* just visual, no fee */
+        .delete-record-btn { background: #a13131; border:0; color: white; padding: 8px 14px; border-radius: 40px; cursor: pointer; font-size: 12px; }
+        
+        /* no payment related UI – completely hidden */
+        .late-payment-banner, .paystack-button, #payment, .payment-option, #paymentModal, #latePaymentModal { display: none !important; }
+        
+        .empty-message {
+            padding: 48px 20px; text-align: center; color: var(--text-muted); font-size: 16px;
+            background: var(--darker); border-radius: 40px; margin-top: 20px;
+        }
+        .empty-message i { font-size: 48px; margin-bottom: 16px; opacity: 0.7; }
+    </style>
+</head>
+<body>
+    <!-- AUTH SECTION -->
+    <div id="authSection" class="auth-container">
+        <div class="auth-box">
+            <div class="auth-header">
+                <h1><i class="fas fa-qrcode"></i> NSPM·Scan</h1>
+                <p style="opacity:0.9; margin-top: 6px;">✅ NO DEMO DATA · REAL SCANS ONLY</p>
+            </div>
+            <div class="auth-body" style="padding: 36px 28px;">
+                <div class="staff-badge">
+                    <i class="fas fa-id-card"></i>
+                    <span>History starts empty</span>
+                </div>
+                <div class="form-toggle">
+                    <button class="toggle-btn active" id="loginToggle">Login</button>
+                    <button class="toggle-btn" id="signupToggle">Register</button>
+                </div>
+                
+                <!-- LOGIN (demo but no fake attendance) -->
+                <form id="loginForm" class="auth-form active">
+                    <div class="form-group">
+                        <label>Staff ID</label>
+                        <div class="input-with-icon">
+                            <input type="text" id="loginId" value="NSPM/IT/001">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <div class="input-with-icon">
+                            <input type="password" id="loginPassword" value="Password123!">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn"><i class="fas fa-sign-in-alt"></i> Enter – zero records</button>
+                    <div style="text-align:center; margin-top: 20px;">
+                        <a href="#" id="clearCacheLink" style="color: var(--text-muted);">clear local & reset</a>
+                    </div>
+                </form>
+                
+                <!-- REGISTER FORM -->
+                <form id="signupForm" class="auth-form">
+                    <input type="text" id="fullName" placeholder="Full Name" style="padding:16px; width:100%; margin-bottom:16px; background: var(--darker); border-radius: 30px;">
+                    <input type="text" id="userId" placeholder="Staff ID (e.g. NSPM/FIN/022)" style="padding:16px; width:100%; margin-bottom:16px; background: var(--darker); border-radius: 30px;">
+                    <select id="department" style="padding:16px; width:100%; margin-bottom:16px; background: var(--darker); border-radius: 30px;">
+                        <option value="IT">IT</option><option value="HR">HR</option><option value="FIN">Finance</option><option value="OPS">Ops</option>
+                    </select>
+                    <input type="text" id="designation" placeholder="Designation" style="padding:16px; width:100%; margin-bottom:16px; background: var(--darker); border-radius: 30px;">
+                    <input type="password" id="signupPassword" placeholder="Password" style="padding:16px; width:100%; margin-bottom:16px; background: var(--darker); border-radius: 30px;">
+                    <input type="password" id="confirmPassword" placeholder="Confirm" style="padding:16px; width:100%; margin-bottom:16px; background: var(--darker); border-radius: 30px;">
+                    <div class="terms" style="display:flex; gap:12px; margin-bottom:24px;">
+                        <input type="checkbox" id="agreeTerms" checked> <label>I agree</label>
+                    </div>
+                    <button type="submit" class="btn">Register & start fresh</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP – ZERO ATTENDANCE UNTIL YOU SCAN -->
+    <div class="app-container" id="mainApp">
+        <div class="header">
+            <div>
+                <h1 style="color:white; display:flex; gap:8px;"><i class="fas fa-building"></i> NSPM·clean</h1>
+                <div id="staffInfo" style="font-size: 14px; color: var(--text-secondary);">
+                    <span id="staffName"></span> · <span id="staffDepartment"></span>
+                </div>
+            </div>
+            <button class="theme-toggle" id="themeToggle" style="background: var(--darker); border-radius: 50px; padding: 12px 18px;">
+                <i class="fas fa-moon"></i>
+            </button>
+        </div>
+        
+        <!-- STATUS BANNER -->
+        <div id="clockBanner" class="clock-banner" style="margin: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+                <h3><i class="fas fa-clock"></i>  FREE SCANNING</h3>
+                <span class="free-badge"><i class="fas fa-database"></i> no fake data</span>
+            </div>
+            <p style="margin-top: 6px;">🔍 scan QR → real attendance appears</p>
+            <div class="clock-status">
+                <div><span class="clock-status-label">Today</span><div id="todayStatus" class="clock-status-value">--</div></div>
+                <div><span class="clock-status-label">Last In</span><div id="lastClockIn">--:--</div></div>
+                <div><span class="clock-status-label">Last Out</span><div id="lastClockOut">--:--</div></div>
+            </div>
+        </div>
+        
+        <!-- SCANNER TAB (default) -->
+        <div id="scanner" class="tab-content active">
+            <div style="text-align: center;">
+                <h2 style="color: var(--primary);"><i class="fas fa-qrcode"></i> Scan to record</h2>
+                <p style="color: var(--text-muted); margin-bottom: 20px;">📌 history is empty – first scan will appear</p>
+                
+                <div class="scanner-box" style="background: var(--card-bg); padding: 24px; border-radius: 44px;">
+                    <div class="camera-container" id="cameraContainer">
+                        <div id="cameraDarkOverlay" class="camera-dark-overlay">
+                            <i class="fas fa-camera" style="font-size: 48px;"></i>
+                            <h3 style="margin-top: 12px;">Camera ready</h3>
+                            <p style="opacity:0.7;">press Start Scanner</p>
+                        </div>
+                        <video id="video" playsinline autoplay></video>
+                        <div class="scan-overlay"><div class="scan-line"></div></div>
+                    </div>
+                    
+                    <div style="display: flex; gap: 12px; margin-top: 24px;">
+                        <button class="btn" onclick="window.startScanner()" id="startBtn" style="flex:2;"><i class="fas fa-play"></i> Start Scanner</button>
+                        <button class="btn btn-danger" onclick="window.stopScanner()" id="stopBtn" style="display:none; flex:2; background: #a13131;"><i class="fas fa-stop"></i> Stop</button>
+                    </div>
+                    <p style="color: #94a3b8; margin-top: 20px;"><i class="fas fa-circle-info"></i> Only scans you make now will show in history</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- HISTORY TAB – ABSOLUTELY EMPTY UNTIL SCAN -->
+        <div id="history" class="tab-content">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                <h2 style="display: flex; gap: 10px;"><i class="fas fa-history"></i> My attendance</h2>
+                <span style="background: #2563eb20; padding: 6px 18px; border-radius: 40px; font-size: 14px; color: #90d4ff;">🔹 real scans only</span>
+            </div>
+            <p style="color: var(--text-secondary); margin-bottom: 20px;">No demo records – everything you see is from your scans</p>
+            
+            <div class="history-filters" style="display: flex; gap: 12px; margin-bottom: 24px;">
+                <input type="date" id="dateFilter" class="filter-select" style="background: var(--darker); padding: 14px; border-radius: 30px; border: none; color: white; flex:1;">
+                <select id="typeFilter" class="filter-select" onchange="filterAttendanceHistory()" style="background: var(--darker); padding: 14px; border-radius: 30px; color: white; flex:1;">
+                    <option value="">All types</option>
+                    <option value="clock_in">Clock In</option>
+                    <option value="clock_out">Clock Out</option>
+                </select>
+            </div>
+            
+            <!-- DAILY SUMMARY – only from user scans -->
+            <div class="summary-section">
+                <h3 style="margin-bottom: 16px;">📋 Daily summary</h3>
+                <table class="summary-table">
+                    <thead><tr><th>Date</th><th>In</th><th>Out</th><th>Hours</th><th>Status</th></tr></thead>
+                    <tbody id="summaryTableBody">
+                        <!-- completely empty by default – no demo rows -->
+                    </tbody>
+                </table>
+                <div id="emptySummaryMessage" style="display: flex;" class="empty-message">
+                    <div><i class="fas fa-receipt"></i><h4 style="margin-top: 8px;">No attendance yet</h4><p>Scan a QR code to clock in</p></div>
+                </div>
+            </div>
+            
+            <!-- DETAILED RECORDS - EMPTY UNTIL SCAN -->
+            <div style="margin-top: 36px;">
+                <h3 style="margin-bottom: 16px;">📌 Detailed records</h3>
+                <table class="attendance-table">
+                    <thead><tr><th>Date</th><th>Type</th><th>Time</th><th>Dept</th><th>Status</th><th></th></tr></thead>
+                    <tbody id="attendanceTableBody"></tbody>
+                </table>
+                <div id="emptyDetailsMessage" style="display: flex;" class="empty-message">
+                    <div><i class="fas fa-qrcode"></i><h4 style="margin-top: 8px;">No scan records</h4><p>Your clock‑in/out history will appear here</p></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SETTINGS TAB -->
+        <div id="settings" class="tab-content">
+            <div style="background: var(--card-bg); border-radius: 36px; padding: 32px;">
+                <h2 style="color: var(--primary); margin-bottom: 24px;"><i class="fas fa-user-cog"></i> Staff settings</h2>
+                <div style="border-bottom: 1px solid var(--card-border); padding-bottom: 20px;">
+                    <div style="display: flex; justify-content: space-between; padding: 12px 0;">
+                        <span>Staff ID</span><span id="settingsStaffId" style="font-weight: 700;">--</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 12px 0;">
+                        <span>Department</span><span id="settingsDepartment">--</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 12px 0;">
+                        <span>Attendance</span><span style="color: #34d399;"><i class="fas fa-check-circle"></i> LIVE (no demo)</span>
+                    </div>
+                </div>
+                <button class="btn" style="margin-top: 32px; background: var(--danger);" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- BOTTOM NAVIGATION (3 tabs) -->
+    <div class="bottom-nav" id="bottomNav">
+        <button class="nav-item active" onclick="switchTab('scanner')"><i class="fas fa-qrcode"></i><span>Scan</span></button>
+        <button class="nav-item" onclick="switchTab('history')"><i class="fas fa-history"></i><span>History</span></button>
+        <button class="nav-item" onclick="switchTab('settings')"><i class="fas fa-cog"></i><span>Settings</span></button>
+    </div>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loadingOverlay" style="display:none; position:fixed; inset:0; background:rgba(3,10,20,0.95); z-index:9999; justify-content:center; align-items:center; flex-direction:column; backdrop-filter: blur(6px);">
+        <div style="width:60px; height:60px; border:5px solid #ffffff20; border-top-color: var(--primary); border-radius:50%; animation: spin 0.9s infinite;"></div>
+        <p id="loadingMessage" style="color:white; margin-top: 24px; font-size: 18px;">Processing...</p>
+    </div>
+    
+    <!-- RESULT MODAL -->
+    <div id="resultModal" style="display: none; position: fixed; inset:0; background:rgba(0,0,0,0.9); z-index:2000; justify-content:center; align-items:center; padding:24px;">
+        <div id="resultContent" style="background: var(--card-bg); padding: 36px; border-radius: 48px; max-width: 360px; text-align:center; border: 2px solid var(--success);">
+            <div id="resultIcon" style="font-size: 64px;"></div>
+            <h3 id="resultTitle" style="margin: 20px 0 10px; font-size: 26px;"></h3>
+            <p id="resultMessage" style="margin-bottom: 28px; line-height: 1.6;"></p>
+            <button class="btn" onclick="closeResult()">Continue</button>
+        </div>
+    </div>
+
+    <script>
+        // ====================================================
+        // NSPM – PURE REAL-TIME ATTENDANCE
+        // NO DEMO RECORDS, NO FAKE DATA. 
+        // HISTORY IS EMPTY UNTIL YOU SCAN A QR CODE.
+        // ====================================================
+        
+        // ---------- GLOBAL STATE ----------
+        let currentUser = null;
+        let users = [];
+        let attendanceRecords = [];     // STARTS EMPTY – no preloaded data
+        let videoStream = null;
+        let scanInterval = null;
+        let isScannerActive = false;
+        let scanCooldown = false;
+        let lastScannedCode = null;
+
+        // ---------- INITIALIZE ----------
+        (function init() {
+            console.log("🔥 NSPM - 100% clean, no demo attendance");
+            loadUsers();
+            setupFirebaseAuthListener();
+            
+            // Restore session if exists
+            const savedUser = localStorage.getItem('nspm_currentUser');
+            if (savedUser) {
+                try {
+                    currentUser = JSON.parse(savedUser);
+                    showMainApp();
+                    initializeMainApp();
+                } catch (e) { showAuth(); }
+            } else {
+                showAuth();
+            }
+            
+            // load users list
+            function loadUsers() {
+                const saved = localStorage.getItem('nspm_users');
+                if (saved) { users = JSON.parse(saved); }
+                else {
+                    // only one demo user – but ZERO attendance records will be generated
+                    users = [{
+                        id: 'STAFF1001',
+                        name: 'John Smith',
+                        email: 'john@nspm.ng',
+                        password: 'Password123!',
+                        userId: 'NSPM/IT/001',
+                        department: 'IT',
+                        designation: 'Engineer',
+                        role: 'staff',
+                        subscription: { status: 'active' }
+                    }];
+                    localStorage.setItem('nspm_users', JSON.stringify(users));
+                }
+            }
+            
+            function setupFirebaseAuthListener() {
+                auth.onAuthStateChanged(user => { if(user) console.log("FB ready"); });
+            }
+            
+            setupEventListeners();
+        })();
+
+        // ---------- AUTH UI ----------
+        function showAuth() { 
+            document.getElementById('authSection').style.display = 'flex'; 
+            document.getElementById('mainApp').style.display = 'none'; 
+            document.getElementById('bottomNav').style.display = 'none';
+        }
+        function showMainApp() { 
+            document.getElementById('authSection').style.display = 'none'; 
+            document.getElementById('mainApp').style.display = 'block'; 
+            document.getElementById('bottomNav').style.display = 'flex'; 
+        }
+
+        // ---------- LOGIN ----------
+        async function handleLogin() {
+            const staffId = document.getElementById('loginId').value.trim();
+            const pwd = document.getElementById('loginPassword').value;
+            const user = users.find(u => u.userId === staffId && u.password === pwd);
+            if (user) {
+                currentUser = { ...user };
+                delete currentUser.password;
+                localStorage.setItem('nspm_currentUser', JSON.stringify(currentUser));
+                
+                // CRITICAL: load attendance from localStorage – but it starts empty for new users
+                loadUserAttendance(); 
+                
+                showMainApp();
+                initializeMainApp();
+                showResult('success', 'Welcome', `No demo data – your scans will appear.`);
+            } else {
+                showResult('error', 'Invalid', 'Use NSPM/IT/001 / Password123!');
+            }
+        }
+        
+        // load ONLY this user's attendance (never generate fake)
+        function loadUserAttendance() {
+            if (!currentUser) return;
+            const key = `attendance_${currentUser.id}`;
+            const stored = localStorage.getItem(key);
+            if (stored) {
+                try { attendanceRecords = JSON.parse(stored); } catch { attendanceRecords = []; }
+            } else {
+                attendanceRecords = []; // 🟢 ABSOLUTELY EMPTY – NO FAKE DATA
+                localStorage.setItem(key, JSON.stringify(attendanceRecords));
+            }
+        }
+
+        // ---------- SIGNUP (fresh user, zero attendance) ----------
+        function handleSignup() {
+            const name = document.getElementById('fullName').value.trim();
+            const userId = document.getElementById('userId').value.trim();
+            const dept = document.getElementById('department').value;
+            const desig = document.getElementById('designation').value.trim();
+            const pwd = document.getElementById('signupPassword').value;
+            const confirm = document.getElementById('confirmPassword').value;
+            
+            if (!name || !userId || !dept || !pwd) { showResult('error','Missing fields'); return; }
+            if (pwd !== confirm) { showResult('error','Password mismatch'); return; }
+            
+            const newUser = {
+                id: 'STAFF' + Date.now(),
+                name, userId, department: dept, designation: desig || 'Staff',
+                password: pwd, email: userId+'@nspm.local', role: 'staff',
+                subscription: { status: 'active' }
+            };
+            users.push(newUser);
+            localStorage.setItem('nspm_users', JSON.stringify(users));
+            
+            currentUser = { ...newUser };
+            delete currentUser.password;
+            localStorage.setItem('nspm_currentUser', JSON.stringify(currentUser));
+            
+            // create empty attendance key – NO DEMO RECORDS
+            attendanceRecords = [];
+            localStorage.setItem(`attendance_${currentUser.id}`, JSON.stringify([]));
+            
+            showMainApp();
+            initializeMainApp();
+            showResult('success', 'Registered', 'Your history is empty. Scan to begin.');
+        }
+
+        // ---------- INIT MAIN APP ----------
+        function initializeMainApp() {
+            if (!currentUser) return;
+            // load attendance from storage (still empty array if no scan)
+            loadUserAttendance();
+            
+            // update UI
+            document.getElementById('staffName').innerText = currentUser.name || currentUser.userId;
+            document.getElementById('staffDepartment').innerText = currentUser.department || '—';
+            document.getElementById('settingsStaffId').innerText = currentUser.userId;
+            document.getElementById('settingsDepartment').innerText = currentUser.department || '—';
+            
+            // refresh tables with real data (empty if no scans)
+            renderSummaryTable();
+            renderAttendanceTable();
+            updateTodayStatus();
+        }
+
+        // ---------- SCANNER (free, no payment) ----------
+        async function startScanner() {
+            if (isScannerActive) return;
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment', width: { ideal: 1080 } } 
+                });
+                const video = document.getElementById('video');
+                video.srcObject = videoStream;
+                video.onloadedmetadata = () => {
+                    video.play();
+                    document.getElementById('cameraDarkOverlay').style.display = 'none';
+                    video.style.display = 'block';
+                    document.getElementById('startBtn').style.display = 'none';
+                    document.getElementById('stopBtn').style.display = 'block';
+                    document.querySelector('.camera-container').classList.add('camera-active');
+                    scanInterval = setInterval(scanQR, 350);
+                    isScannerActive = true;
+                };
+            } catch (e) {
+                showResult('error','Camera needed','Allow camera access to scan');
+            }
+        }
+
+        function stopScanner() {
+            if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
+            if (scanInterval) clearInterval(scanInterval);
+            document.getElementById('video').style.display = 'none';
+            document.getElementById('cameraDarkOverlay').style.display = 'flex';
+            document.getElementById('startBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            isScannerActive = false; scanCooldown = false;
+        }
+
+        function scanQR() {
+            if (!isScannerActive || scanCooldown) return;
+            const video = document.getElementById('video');
+            if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) return;
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0,0, canvas.width, canvas.height);
+            const code = jsQR(imgData.data, canvas.width, canvas.height);
+            
+            if (code && code.data !== lastScannedCode) {
+                scanCooldown = true;
+                lastScannedCode = code.data;
+                processRealScan(code.data);   // 🟢 record REAL attendance
+                setTimeout(() => { stopScanner(); }, 700);
+            }
+        }
+
+        // 🎯 RECORD ACTUAL SCAN – NO DEMO, NO LATE FEE
+        async function processRealScan(qrRaw) {
+            try {
+                let loc = 'Main Office';
+                try { 
+                    const parsed = JSON.parse(qrRaw); 
+                    loc = parsed.location || parsed.locationName || 'Main Office';
+                } catch { loc = qrRaw.substring(0,30) || 'QR scan'; }
+                
+                const now = new Date();
+                const today = now.toISOString().split('T')[0];
+                const timeStr = now.toLocaleTimeString('en-US', { hour12: false });
+                const isLate = (now.getHours() > 9 || (now.getHours() === 9 && now.getMinutes() > 0));
+                
+                // get today's records from current REAL attendance array
+                const todaysRecords = attendanceRecords.filter(r => r.staffId === currentUser.userId && r.date === today);
+                const hasClockedIn = todaysRecords.some(r => r.type === 'clock_in');
+                const hasClockedOut = todaysRecords.some(r => r.type === 'clock_out');
+                
+                // if already both in & out -> prevent duplicate
+                if (hasClockedIn && hasClockedOut) {
+                    showResult('info', 'Already completed', 'You have both clocked in and out today.');
+                    scanCooldown = false; lastScannedCode = null; return;
+                }
+                
+                // determine action
+                let actionType = null;
+                if (!hasClockedIn) actionType = 'clock_in';
+                else if (hasClockedIn && !hasClockedOut) actionType = 'clock_out';
+                else { scanCooldown = false; return; }
+                
+                // 🟢 CREATE REAL ATTENDANCE RECORD
+                const record = {
+                    id: `scan_${Date.now()}_${Math.random().toString(36).substring(2,8)}`,
+                    staffId: currentUser.userId,
+                    staffName: currentUser.name,
+                    department: currentUser.department,
+                    location: loc,
+                    type: actionType,
+                    date: today,
+                    time: timeStr,
+                    timestamp: now.getTime(),
+                    status: (actionType === 'clock_in' && isLate) ? 'late' : 'on_time'
+                };
+                
+                // add to array and save to localStorage
+                attendanceRecords.unshift(record);
+                localStorage.setItem(`attendance_${currentUser.id}`, JSON.stringify(attendanceRecords));
+                
+                // Firebase optional
+                try { await database.ref(`attendance_real/${today}/${record.id}`).set(record); } catch {}
+                
+                // update UI tables
+                renderSummaryTable();
+                renderAttendanceTable();
+                updateTodayStatus();
+                
+                // hide empty messages if they are visible
+                document.getElementById('emptySummaryMessage')?.style.setProperty('display', 'none');
+                document.getElementById('emptyDetailsMessage')?.style.setProperty('display', 'none');
+                
+                // success message
+                const actionWord = (actionType === 'clock_in') ? 'Clocked IN' : 'Clocked OUT';
+                showResult('success', `✅ ${actionWord}`, 
+                    `${actionType==='clock_in'?'In':'Out'} at ${formatTime(timeStr)}\nLocation: ${loc}`);
+                
+                scanCooldown = false; lastScannedCode = null;
+                
+            } catch (e) {
+                console.error(e);
+                showResult('error','Scan error','Please try again');
+                scanCooldown = false; lastScannedCode = null;
+            }
+        }
+
+        // ---------- RENDER FUNCTIONS – only real data, show empty if none ----------
+        function renderSummaryTable() {
+            if (!currentUser) return;
+            const tbody = document.getElementById('summaryTableBody');
+            const emptyMsg = document.getElementById('emptySummaryMessage');
+            
+            // filter only this user
+            const userRecords = attendanceRecords.filter(r => r.staffId === currentUser.userId);
+            
+            if (userRecords.length === 0) {
+                tbody.innerHTML = '';  // empty
+                if (emptyMsg) emptyMsg.style.display = 'flex';
+                return;
+            } else {
+                if (emptyMsg) emptyMsg.style.display = 'none';
+            }
+            
+            // group by date
+            const byDate = {};
+            userRecords.forEach(r => {
+                if (!byDate[r.date]) byDate[r.date] = { clockIn: null, clockOut: null, status: 'on_time' };
+                if (r.type === 'clock_in') { 
+                    byDate[r.date].clockIn = r; 
+                    byDate[r.date].status = r.status || 'on_time'; 
+                } else if (r.type === 'clock_out') {
+                    byDate[r.date].clockOut = r;
+                }
+            });
+            
+            const sortedDates = Object.keys(byDate).sort().reverse().slice(0, 15);
+            let html = '';
+            sortedDates.forEach(d => {
+                const day = byDate[d];
+                const inTime = day.clockIn ? formatTime(day.clockIn.time) : '--:--';
+                const outTime = day.clockOut ? formatTime(day.clockOut.time) : '--:--';
+                let hours = '—';
+                if (day.clockIn && day.clockOut) {
+                    const start = new Date(`${d}T${day.clockIn.time}`);
+                    const end = new Date(`${d}T${day.clockOut.time}`);
+                    hours = ((end - start) / 3600000).toFixed(1);
+                }
+                const statusClass = (day.status === 'late') ? 'status-late' : 'status-on-time';
+                const statusText = (day.status === 'late') ? 'Late (free)' : 'On time';
+                html += `<tr>
+                    <td>${formatDate(d)}</td>
+                    <td>${inTime}</td>
+                    <td>${outTime}</td>
+                    <td>${hours}h</td>
+                    <td class="${statusClass}">${statusText}</td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        function renderAttendanceTable() {
+            if (!currentUser) return;
+            const tbody = document.getElementById('attendanceTableBody');
+            const emptyMsg = document.getElementById('emptyDetailsMessage');
+            
+            const userRecords = attendanceRecords.filter(r => r.staffId === currentUser.userId);
+            
+            if (userRecords.length === 0) {
+                tbody.innerHTML = '';
+                if (emptyMsg) emptyMsg.style.display = 'flex';
+                return;
+            } else {
+                if (emptyMsg) emptyMsg.style.display = 'none';
+            }
+            
+            // sort descending (newest first)
+            const sorted = [...userRecords].sort((a,b) => b.timestamp - a.timestamp).slice(0, 50);
+            let html = '';
+            sorted.forEach(r => {
+                const typeDisplay = (r.type === 'clock_in') 
+                    ? (r.status === 'late' ? 'Clock In (late)' : 'Clock In') 
+                    : 'Clock Out';
+                const statusDisplay = (r.type === 'clock_in') 
+                    ? (r.status === 'late' ? 'Late' : 'On time') 
+                    : '—';
+                const statusClass = (r.status === 'late' && r.type==='clock_in') ? 'status-late' : 'status-on-time';
+                html += `<tr>
+                    <td>${formatDate(r.date)}</td>
+                    <td class="${statusClass}">${typeDisplay}</td>
+                    <td>${formatTime(r.time)}</td>
+                    <td>${r.department || ''}</td>
+                    <td class="${statusClass}">${statusDisplay}</td>
+                    <td><button class="delete-record-btn" onclick="deleteThisRecord('${r.id}')"><i class="fas fa-trash"></i></button></td>
+                </tr>`;
+            });
+            tbody.innerHTML = html;
+        }
+
+        // delete single record
+        window.deleteThisRecord = function(id) {
+            attendanceRecords = attendanceRecords.filter(r => r.id !== id);
+            localStorage.setItem(`attendance_${currentUser.id}`, JSON.stringify(attendanceRecords));
+            renderSummaryTable();
+            renderAttendanceTable();
+            updateTodayStatus();
+            showResult('info', 'Deleted', 'Record removed.');
+        };
+
+        function updateTodayStatus() {
+            if (!currentUser) return;
+            const today = new Date().toISOString().split('T')[0];
+            const recs = attendanceRecords.filter(r => r.staffId === currentUser.userId && r.date === today);
+            const cin = recs.find(r => r.type === 'clock_in');
+            const cout = recs.find(r => r.type === 'clock_out');
+            document.getElementById('todayStatus').innerText = !cin ? 'Not clocked' : (cin && !cout ? 'Clocked In' : 'Clocked Out');
+            document.getElementById('lastClockIn').innerText = cin ? formatTime(cin.time) : '--:--';
+            document.getElementById('lastClockOut').innerText = cout ? formatTime(cout.time) : '--:--';
+        }
+
+        // ---------- UTILITIES ----------
+        function formatDate(d) { try { return new Date(d).toLocaleDateString('en-GB', { day:'2-digit', month:'short' }); } catch { return d; } }
+        function formatTime(t) { 
+            try { 
+                if (!t.includes(':')) return t;
+                let [h,m] = t.split(':');
+                let hour = parseInt(h); let ap = hour>=12 ? 'PM' : 'AM';
+                hour = hour % 12 || 12;
+                return `${hour}:${m} ${ap}`;
+            } catch { return t; }
+        }
+
+        function showResult(icon, title, msg) {
+            const modal = document.getElementById('resultModal');
+            document.getElementById('resultIcon').innerHTML = icon==='success' ? '<i class="fas fa-check-circle" style="color:#10b981;"></i>' : '<i class="fas fa-circle-info" style="color:var(--primary);"></i>';
+            document.getElementById('resultTitle').innerText = title;
+            document.getElementById('resultMessage').innerHTML = msg;
+            modal.style.display = 'flex';
+        }
+        window.closeResult = function() { document.getElementById('resultModal').style.display = 'none'; };
+
+        // ---------- FILTER, NAVIGATION, THEME ----------
+        window.filterAttendanceHistory = function() {
+            // just re-render table with filter (frontend only)
+            renderAttendanceTable(); 
+        };
+
+        window.switchTab = function(tab) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            const navs = document.querySelectorAll('.nav-item');
+            navs.forEach((n, idx) => {
+                n.classList.remove('active');
+                if ((tab==='scanner' && idx===0) || (tab==='history' && idx===1) || (tab==='settings' && idx===2)) 
+                    n.classList.add('active');
+            });
+            if (tab !== 'scanner') stopScanner();
+            else { if (!isScannerActive) startScanner(); }
+            if (tab === 'history') {
+                renderAttendanceTable();
+                renderSummaryTable();
+            }
+        };
+
+        function toggleTheme() {
+            document.body.classList.toggle('light-mode');
+            const btn = document.getElementById('themeToggle');
+            btn.innerHTML = document.body.classList.contains('light-mode') ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+        }
+
+        function logout() {
+            stopScanner();
+            localStorage.removeItem('nspm_currentUser');
+            currentUser = null;
+            showAuth();
+        }
+
+        // ---------- EVENT LISTENERS ----------
+        function setupEventListeners() {
+            document.getElementById('loginToggle').addEventListener('click', ()=>{
+                document.querySelectorAll('.auth-form').forEach(f=>f.classList.remove('active'));
+                document.getElementById('loginForm').classList.add('active');
+                document.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('active'));
+                document.getElementById('loginToggle').classList.add('active');
+            });
+            document.getElementById('signupToggle').addEventListener('click', ()=>{
+                document.querySelectorAll('.auth-form').forEach(f=>f.classList.remove('active'));
+                document.getElementById('signupForm').classList.add('active');
+                document.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('active'));
+                document.getElementById('signupToggle').classList.add('active');
+            });
+            document.getElementById('loginForm').addEventListener('submit', (e)=>{ e.preventDefault(); handleLogin(); });
+            document.getElementById('signupForm').addEventListener('submit', (e)=>{ e.preventDefault(); handleSignup(); });
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            document.getElementById('clearCacheLink')?.addEventListener('click', (e)=>{ 
+                e.preventDefault(); 
+                if(confirm('Clear all local data? You will lose your scans.')) {
+                    localStorage.clear(); 
+                    location.reload(); 
+                }
+            });
+        }
+
+        // expose to window
+        window.startScanner = startScanner;
+        window.stopScanner = stopScanner;
+        window.switchTab = switchTab;
+        window.logout = logout;
+        window.deleteAttendanceRecord = deleteThisRecord; // alias
+    </script>
+</body>
+</html>
